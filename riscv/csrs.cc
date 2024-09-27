@@ -1201,7 +1201,6 @@ dcsr_csr_t::dcsr_csr_t(processor_t* const proc, const reg_t addr):
   ebreakh(false),
   ebreaks(false),
   ebreaku(false),
-  halt(false),
   cause(0) {
 }
 
@@ -1234,7 +1233,6 @@ bool dcsr_csr_t::unlogged_write(const reg_t val) noexcept {
   ebreakh = get_field(val, DCSR_EBREAKH);
   ebreaks = get_field(val, DCSR_EBREAKS);
   ebreaku = get_field(val, DCSR_EBREAKU);
-  halt = get_field(val, DCSR_HALT);
   return true;
 }
 

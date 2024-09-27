@@ -357,6 +357,7 @@ private:
   FILE *log_file;
   std::ostream sout_; // needed for socket command interface -s, also used for -d and -l, but not for --log
   bool halt_on_reset;
+  bool halt;
   bool secure_ibex;
   bool icache_en;
   bool ic_scr_key_valid;
