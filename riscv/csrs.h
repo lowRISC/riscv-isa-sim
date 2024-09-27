@@ -660,7 +660,6 @@ class dcsr_csr_t: public csr_t {
   bool ebreakh;
   bool ebreaks;
   bool ebreaku;
-  bool halt;
   uint8_t cause;
 };
 

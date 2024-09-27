@@ -242,9 +242,8 @@ void processor_t::step(size_t n)
       enter_debug_mode(DCSR_CAUSE_DEBUGINT);
     } else if (halt_request == HR_GROUP) {
       enter_debug_mode(DCSR_CAUSE_GROUP);
-    } // !!!The halt bit in DCSR is deprecated.
-    else if (state.dcsr->halt) {
-      state.dcsr->halt = false;
+    } else if (halt) {
+      halt = false;
       enter_debug_mode(DCSR_CAUSE_HALT);
     }
   }
