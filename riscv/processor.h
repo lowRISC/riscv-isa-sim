@@ -389,6 +389,11 @@ private:
     // Ibex NMIs need smrnmi in the ISA string
     assert(state.mnstatus || !(state.nmi || state.nmi_int));
 
+    // Ibex ties dcsr.stepie to 0, so no interrupt is taken during a single
+    // step. This includes NMIs.
+    if (state.dcsr->step)
+      return;
+
     // Ibex RNMIs are masked in debug mode and while mnstatus.NMIE is clear.
     // The external NMI wins over the internal one, which stays pending.
     if (!state.debug_mode && state.mnstatus &&
