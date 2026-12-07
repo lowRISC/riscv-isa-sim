@@ -3205,6 +3205,7 @@
 // Ibex-specific CSRs
 #define CSR_CPUCTRLSTS 0x7c0
 #define CSR_SECURESEED 0x7c1
+#define CSR_MNVAL 0xfc0
 
 #define CAUSE_MISALIGNED_FETCH 0x0
 #define CAUSE_FETCH_ACCESS 0x1
@@ -4946,6 +4947,7 @@ DECLARE_CSR(mhpmcounter31h, CSR_MHPMCOUNTER31H)
 // Ibex-specific CSRs
 DECLARE_CSR(cpuctrlsts, CSR_CPUCTRLSTS)
 DECLARE_CSR(secureseed, CSR_SECURESEED)
+DECLARE_CSR(mnval, CSR_MNVAL)
 #endif
 #ifdef DECLARE_CAUSE
 DECLARE_CAUSE("misaligned fetch", CAUSE_MISALIGNED_FETCH)
