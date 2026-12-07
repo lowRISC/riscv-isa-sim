@@ -1225,6 +1225,7 @@ reg_t dcsr_csr_t::read() const noexcept {
   v = set_field(v, DCSR_STOPCYCLE, 0);
   v = set_field(v, DCSR_STOPTIME, 0);
   v = set_field(v, DCSR_CAUSE, cause);
+  v = set_field(v, DCSR_NMIP, state->nmip);
   v = set_field(v, DCSR_STEP, step);
   v = set_field(v, DCSR_PRV, prv);
   return v;

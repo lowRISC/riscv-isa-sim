@@ -209,6 +209,8 @@ struct state_t
   bool nmi_int;
   // Address of the access that caused the internal NMI, reported in mnval
   reg_t nmi_int_addr;
+  // An NMI is pending, reported in dcsr.nmip
+  bool nmip;
 
 #ifdef RISCV_ENABLE_COMMITLOG
   commit_log_reg_t log_reg_write;

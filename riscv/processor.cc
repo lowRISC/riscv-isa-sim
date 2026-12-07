@@ -421,6 +421,7 @@ void state_t::reset(processor_t* const proc, reg_t max_isa)
   nmi = false;
   nmi_int = false;
   nmi_int_addr = 0;
+  nmip = false;
 
 #ifdef RISCV_ENABLE_COMMITLOG
   log_reg_write.clear();
