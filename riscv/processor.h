@@ -152,6 +152,7 @@ struct state_t
   mnstatus_csr_t_p mnstatus;
   csr_t_p mnepc;
   csr_t_p mncause;
+  csr_t_p mnval;
   csr_t_p scounteren;
   csr_t_p sepc;
   csr_t_p stval;
@@ -206,6 +207,8 @@ struct state_t
 
   bool nmi;
   bool nmi_int;
+  // Address of the access that caused the internal NMI, reported in mnval
+  reg_t nmi_int_addr;
 
 #ifdef RISCV_ENABLE_COMMITLOG
   commit_log_reg_t log_reg_write;

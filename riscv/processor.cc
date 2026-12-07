@@ -413,11 +413,14 @@ void state_t::reset(processor_t* const proc, reg_t max_isa)
   // Ibex-specific CSRs
   csrmap[CSR_CPUCTRLSTS] = std::make_shared<cpuctrlsts_csr_t>(proc, CSR_CPUCTRLSTS);
   csrmap[CSR_SECURESEED] = std::make_shared<const_csr_t>(proc, CSR_SECURESEED, 0);
+  // Read-only for software, written on RNMI entry
+  csrmap[CSR_MNVAL] = mnval = std::make_shared<basic_csr_t>(proc, CSR_MNVAL, 0);
 
   serialized = false;
 
   nmi = false;
   nmi_int = false;
+  nmi_int_addr = 0;
 
 #ifdef RISCV_ENABLE_COMMITLOG
   log_reg_write.clear();
@@ -761,6 +764,7 @@ void processor_t::take_trap(trap_t& t, reg_t epc)
     state.pc = (state.mtvec->read() & ~(reg_t)1) + 4 * NMI_INTERRUPT_NUM;
     state.mnepc->write(epc);
     state.mncause->write(t.cause());
+    state.mnval->write(t.cause() == nmi_int_cause() ? state.nmi_int_addr : 0);
     state.mnstatus->rnmi_entry(state.prv);
     set_privilege(PRV_M);
     return;
