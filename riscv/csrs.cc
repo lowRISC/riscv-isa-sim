@@ -555,6 +555,11 @@ bool mnstatus_csr_t::unlogged_write(const reg_t val) noexcept {
   return basic_csr_t::unlogged_write(new_mnstatus);
 }
 
+void mnstatus_csr_t::rnmi_entry(const reg_t prv) noexcept {
+  basic_csr_t::unlogged_write(set_field(read() & ~MNSTATUS_NMIE, MNSTATUS_MNPP, prv));
+  log_write();
+}
+
 // implement class mstatush_csr_t
 mstatush_csr_t::mstatush_csr_t(processor_t* const proc, const reg_t addr, mstatus_csr_t_p mstatus):
   csr_t(proc, addr),

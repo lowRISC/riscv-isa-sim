@@ -406,7 +406,7 @@ void state_t::reset(processor_t* const proc, reg_t max_isa)
   if (proc->extension_enabled(EXT_SMRNMI)) {
     csrmap[CSR_MNSCRATCH] = std::make_shared<basic_csr_t>(proc, CSR_MNSCRATCH, 0);
     csrmap[CSR_MNEPC] = mnepc = std::make_shared<epc_csr_t>(proc, CSR_MNEPC);
-    csrmap[CSR_MNCAUSE] = std::make_shared<const_csr_t>(proc, CSR_MNCAUSE, (reg_t)1 << (xlen - 1));
+    csrmap[CSR_MNCAUSE] = mncause = std::make_shared<basic_csr_t>(proc, CSR_MNCAUSE, 0);
     csrmap[CSR_MNSTATUS] = mnstatus = std::make_shared<mnstatus_csr_t>(proc, CSR_MNSTATUS);
   }
 
@@ -755,11 +755,20 @@ void processor_t::take_trap(trap_t& t, reg_t epc)
     return;
   }
 
+  // Ibex RNMI entry only writes the Smrnmi CSRs. The handler is the NMI slot
+  // of the vector table.
+  if (t.cause() == nmi_ext_cause() || t.cause() == nmi_int_cause()) {
+    state.pc = (state.mtvec->read() & ~(reg_t)1) + 4 * NMI_INTERRUPT_NUM;
+    state.mnepc->write(epc);
+    state.mncause->write(t.cause());
+    state.mnstatus->rnmi_entry(state.prv);
+    set_privilege(PRV_M);
+    return;
+  }
+
   // By default, trap to M-mode, unless delegated to HS-mode or VS-mode
   reg_t vsdeleg, hsdeleg;
-  reg_t bit = state.nmi_int ? ((reg_t)1 << (get_isa().get_max_xlen()-1)) | NMI_INTERRUPT_NUM :
-                              t.cause();
-  state.nmi_int = state.nmi_int ? false : state.nmi_int;
+  reg_t bit = t.cause();
   bool curr_virt = state.v;
   bool interrupt = (bit & ((reg_t)1 << (max_xlen - 1))) != 0;
   if (interrupt) {
@@ -812,13 +821,9 @@ void processor_t::take_trap(trap_t& t, reg_t epc)
   } else {
     // Handle the trap in M-mode
     set_virt(false);
+    // Ibex also uses the regular trap vector while mnstatus.NMIE is clear
     const reg_t vector = (state.mtvec->read() & 1) && interrupt ? 4 * bit : 0;
-    const reg_t trap_handler_address = (state.mtvec->read() & ~(reg_t)1) + vector;
-    // RNMI exception vector is implementation-defined.  Since we don't model
-    // RNMI sources, the feature isn't very useful, so pick an invalid address.
-    const reg_t rnmi_trap_handler_address = 0;
-    const bool nmie = !(state.mnstatus && !get_field(state.mnstatus->read(), MNSTATUS_NMIE));
-    state.pc = !nmie ? rnmi_trap_handler_address : trap_handler_address;
+    state.pc = (state.mtvec->read() & ~(reg_t)1) + vector;
     state.mepc->write(epc);
     state.mcause->write(t.cause());
     state.mtval->write(t.get_tval());

@@ -259,9 +259,13 @@ typedef std::shared_ptr<mstatus_csr_t> mstatus_csr_t_p;
 class mnstatus_csr_t final: public basic_csr_t {
  public:
   mnstatus_csr_t(processor_t* const proc, const reg_t addr);
+  // RNMI entry saves the privilege mode and is the only way to clear NMIE
+  void rnmi_entry(const reg_t prv) noexcept;
  protected:
   virtual bool unlogged_write(const reg_t val) noexcept override;
 };
+
+typedef std::shared_ptr<mnstatus_csr_t> mnstatus_csr_t_p;
 
 class mstatush_csr_t: public csr_t {
  public:

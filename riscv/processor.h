@@ -149,8 +149,9 @@ struct state_t
   csr_t_p medeleg;
   csr_t_p mideleg;
   csr_t_p mcounteren;
-  csr_t_p mnstatus;
+  mnstatus_csr_t_p mnstatus;
   csr_t_p mnepc;
+  csr_t_p mncause;
   csr_t_p scounteren;
   csr_t_p sepc;
   csr_t_p stval;
@@ -371,13 +372,30 @@ private:
   static const size_t OPCODE_CACHE_SIZE = 8191;
   insn_desc_t opcode_cache[OPCODE_CACHE_SIZE];
 
+  // Ibex mncause values of the external and the internal NMI
+  reg_t nmi_ext_cause() {
+    return ((reg_t)1 << (get_isa().get_max_xlen()-1)) | NMI_INTERRUPT_NUM;
+  }
+  reg_t nmi_int_cause() {
+    return (((reg_t)2 << (get_isa().get_max_xlen()-1)) - 1) - NMI_INTERRUPT_NUM;
+  }
+
   void take_pending_interrupt() {
-    if (!state.debug_mode && state.nmi) {
-      state.nmi = false;
-      throw trap_t(((reg_t)1 << (get_isa().get_max_xlen()-1)) | NMI_INTERRUPT_NUM);
-    }
-    if (!state.debug_mode && state.nmi_int) {
-      throw trap_t(((reg_t)1 << get_isa().get_max_xlen()) - 1 - NMI_INTERRUPT_NUM);
+    // Ibex NMIs need smrnmi in the ISA string
+    assert(state.mnstatus || !(state.nmi || state.nmi_int));
+
+    // Ibex RNMIs are masked in debug mode and while mnstatus.NMIE is clear.
+    // The external NMI wins over the internal one, which stays pending.
+    if (!state.debug_mode && state.mnstatus &&
+        get_field(state.mnstatus->read(), MNSTATUS_NMIE)) {
+      if (state.nmi) {
+        state.nmi = false;
+        throw trap_t(nmi_ext_cause());
+      }
+      if (state.nmi_int) {
+        state.nmi_int = false;
+        throw trap_t(nmi_int_cause());
+      }
     }
 
     // Interrupt is based on the 'pre_val' of MIP which is set by the
