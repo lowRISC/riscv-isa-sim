@@ -89,6 +89,7 @@
 #define DCSR_DEBUGINT       (1<<5)
 #define DCSR_HALT           (1<<3)
 #define DCSR_STEP           (1<<2)
+#define DCSR_NMIP           (1<<3)
 #define DCSR_PRV            (3<<0)
 
 #define DCSR_CAUSE_NONE     0
