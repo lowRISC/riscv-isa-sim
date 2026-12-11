@@ -403,14 +403,25 @@ void state_t::reset(processor_t* const proc, reg_t max_isa)
   const reg_t henvcfg_init = (proc->extension_enabled(EXT_SVPBMT) ? HENVCFG_PBMTE : 0);
   csrmap[CSR_HENVCFG] = henvcfg = std::make_shared<henvcfg_csr_t>(proc, CSR_HENVCFG, henvcfg_mask, henvcfg_init, menvcfg);
 
+  if (proc->extension_enabled(EXT_SMRNMI)) {
+    csrmap[CSR_MNSCRATCH] = std::make_shared<basic_csr_t>(proc, CSR_MNSCRATCH, 0);
+    csrmap[CSR_MNEPC] = mnepc = std::make_shared<epc_csr_t>(proc, CSR_MNEPC);
+    csrmap[CSR_MNCAUSE] = mncause = std::make_shared<basic_csr_t>(proc, CSR_MNCAUSE, 0);
+    csrmap[CSR_MNSTATUS] = mnstatus = std::make_shared<mnstatus_csr_t>(proc, CSR_MNSTATUS);
+  }
+
   // Ibex-specific CSRs
   csrmap[CSR_CPUCTRLSTS] = std::make_shared<cpuctrlsts_csr_t>(proc, CSR_CPUCTRLSTS);
   csrmap[CSR_SECURESEED] = std::make_shared<const_csr_t>(proc, CSR_SECURESEED, 0);
+  // Read-only for software, written on RNMI entry
+  csrmap[CSR_MNVAL] = mnval = std::make_shared<basic_csr_t>(proc, CSR_MNVAL, 0);
 
   serialized = false;
 
   nmi = false;
   nmi_int = false;
+  nmi_int_addr = 0;
+  nmip = false;
 
 #ifdef RISCV_ENABLE_COMMITLOG
   log_reg_write.clear();
@@ -519,7 +530,7 @@ void processor_t::reset()
 {
   xlen = isa->get_max_xlen();
   state.reset(this, isa->get_max_isa());
-  state.dcsr->halt = halt_on_reset;
+  halt = halt_on_reset;
   halt_on_reset = false;
   VU.reset();
 
@@ -634,7 +645,8 @@ void processor_t::take_interrupt(reg_t pending_interrupts)
     }
   }
 
-  if (!state.debug_mode && enabled_interrupts) {
+  const bool nmie = !(state.mnstatus && !get_field(state.mnstatus->read(), MNSTATUS_NMIE));
+  if (!state.debug_mode && nmie && enabled_interrupts) {
     // nonstandard interrupts have highest priority
     if (enabled_interrupts >> (IRQ_M_EXT + 1))
       enabled_interrupts = enabled_interrupts >> (IRQ_M_EXT + 1) << (IRQ_M_EXT + 1);
@@ -747,11 +759,21 @@ void processor_t::take_trap(trap_t& t, reg_t epc)
     return;
   }
 
+  // Ibex RNMI entry only writes the Smrnmi CSRs. The handler is the NMI slot
+  // of the vector table.
+  if (t.cause() == nmi_ext_cause() || t.cause() == nmi_int_cause()) {
+    state.pc = (state.mtvec->read() & ~(reg_t)1) + 4 * NMI_INTERRUPT_NUM;
+    state.mnepc->write(epc);
+    state.mncause->write(t.cause());
+    state.mnval->write(t.cause() == nmi_int_cause() ? state.nmi_int_addr : 0);
+    state.mnstatus->rnmi_entry(state.prv);
+    set_privilege(PRV_M);
+    return;
+  }
+
   // By default, trap to M-mode, unless delegated to HS-mode or VS-mode
   reg_t vsdeleg, hsdeleg;
-  reg_t bit = state.nmi_int ? ((reg_t)1 << (get_isa().get_max_xlen()-1)) | NMI_INTERRUPT_NUM :
-                              t.cause();
-  state.nmi_int = state.nmi_int ? false : state.nmi_int;
+  reg_t bit = t.cause();
   bool curr_virt = state.v;
   bool interrupt = (bit & ((reg_t)1 << (max_xlen - 1))) != 0;
   if (interrupt) {
@@ -804,7 +826,8 @@ void processor_t::take_trap(trap_t& t, reg_t epc)
   } else {
     // Handle the trap in M-mode
     set_virt(false);
-    reg_t vector = (state.mtvec->read() & 1) && interrupt ? 4 * bit : 0;
+    // Ibex also uses the regular trap vector while mnstatus.NMIE is clear
+    const reg_t vector = (state.mtvec->read() & 1) && interrupt ? 4 * bit : 0;
     state.pc = (state.mtvec->read() & ~(reg_t)1) + vector;
     state.mepc->write(epc);
     state.mcause->write(t.cause());

@@ -149,6 +149,10 @@ struct state_t
   csr_t_p medeleg;
   csr_t_p mideleg;
   csr_t_p mcounteren;
+  mnstatus_csr_t_p mnstatus;
+  csr_t_p mnepc;
+  csr_t_p mncause;
+  csr_t_p mnval;
   csr_t_p scounteren;
   csr_t_p sepc;
   csr_t_p stval;
@@ -203,6 +207,10 @@ struct state_t
 
   bool nmi;
   bool nmi_int;
+  // Address of the access that caused the internal NMI, reported in mnval
+  reg_t nmi_int_addr;
+  // An NMI is pending, reported in dcsr.nmip
+  bool nmip;
 
 #ifdef RISCV_ENABLE_COMMITLOG
   commit_log_reg_t log_reg_write;
@@ -355,6 +363,7 @@ private:
   FILE *log_file;
   std::ostream sout_; // needed for socket command interface -s, also used for -d and -l, but not for --log
   bool halt_on_reset;
+  bool halt;
   bool secure_ibex;
   bool icache_en;
   bool ic_scr_key_valid;
@@ -368,13 +377,35 @@ private:
   static const size_t OPCODE_CACHE_SIZE = 8191;
   insn_desc_t opcode_cache[OPCODE_CACHE_SIZE];
 
+  // Ibex mncause values of the external and the internal NMI
+  reg_t nmi_ext_cause() {
+    return ((reg_t)1 << (get_isa().get_max_xlen()-1)) | NMI_INTERRUPT_NUM;
+  }
+  reg_t nmi_int_cause() {
+    return (((reg_t)2 << (get_isa().get_max_xlen()-1)) - 1) - NMI_INTERRUPT_NUM;
+  }
+
   void take_pending_interrupt() {
-    if (!state.debug_mode && state.nmi) {
-      state.nmi = false;
-      throw trap_t(((reg_t)1 << (get_isa().get_max_xlen()-1)) | NMI_INTERRUPT_NUM);
-    }
-    if (!state.debug_mode && state.nmi_int) {
-      throw trap_t(((reg_t)1 << get_isa().get_max_xlen()) - 1 - NMI_INTERRUPT_NUM);
+    // Ibex NMIs need smrnmi in the ISA string
+    assert(state.mnstatus || !(state.nmi || state.nmi_int));
+
+    // Ibex ties dcsr.stepie to 0, so no interrupt is taken during a single
+    // step. This includes NMIs.
+    if (state.dcsr->step)
+      return;
+
+    // Ibex RNMIs are masked in debug mode and while mnstatus.NMIE is clear.
+    // The external NMI wins over the internal one, which stays pending.
+    if (!state.debug_mode && state.mnstatus &&
+        get_field(state.mnstatus->read(), MNSTATUS_NMIE)) {
+      if (state.nmi) {
+        state.nmi = false;
+        throw trap_t(nmi_ext_cause());
+      }
+      if (state.nmi_int) {
+        state.nmi_int = false;
+        throw trap_t(nmi_int_cause());
+      }
     }
 
     // Interrupt is based on the 'pre_val' of MIP which is set by the
