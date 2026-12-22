@@ -512,6 +512,7 @@ mstatus_csr_t::mstatus_csr_t(processor_t* const proc, const reg_t addr):
 #ifdef RISCV_ENABLE_DUAL_ENDIAN
       | (proc->get_mmu()->is_target_big_endian() ? MSTATUS_UBE | MSTATUS_SBE | MSTATUS_MBE : 0)
 #endif
+      | MSTATUS_MPIE  // Ibex resets mstatus.MPIE to 1
       | 0  // initial value for mstatus
   ) {
 }
