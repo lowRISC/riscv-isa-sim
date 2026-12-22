@@ -1048,6 +1048,28 @@ bool proxy_csr_t::unlogged_write(const reg_t val) noexcept {
 }
 
 
+rv32_high_csr_t::rv32_high_csr_t(processor_t* const proc, const reg_t addr, csr_t_p orig):
+  csr_t(proc, addr),
+  orig(orig) {
+}
+
+reg_t rv32_high_csr_t::read() const noexcept {
+  return (orig->read() >> 32) & 0xffffffffU;
+}
+
+void rv32_high_csr_t::verify_permissions(insn_t insn, bool write) const {
+  orig->verify_permissions(insn, write);
+}
+
+bool rv32_high_csr_t::unlogged_write(const reg_t val) noexcept {
+  return orig->unlogged_write((orig->written_value() << 32 >> 32) | ((val & 0xffffffffU) << 32));
+}
+
+reg_t rv32_high_csr_t::written_value() const noexcept {
+  return (orig->written_value() >> 32) & 0xffffffffU;
+}
+
+
 const_csr_t::const_csr_t(processor_t* const proc, const reg_t addr, reg_t val):
   csr_t(proc, addr),
   val(val) {
@@ -1059,6 +1081,17 @@ reg_t const_csr_t::read() const noexcept {
 
 bool const_csr_t::unlogged_write(const reg_t val) noexcept {
   return false;
+}
+
+
+mseccfgh_csr_t::mseccfgh_csr_t(processor_t* const proc, const reg_t addr):
+  const_csr_t(proc, addr, 0) {
+}
+
+void mseccfgh_csr_t::verify_permissions(insn_t insn, bool write) const {
+  const_csr_t::verify_permissions(insn, write);
+  if (proc->n_pmp == 0)
+    throw trap_illegal_instruction(insn.bits());
 }
 
 
