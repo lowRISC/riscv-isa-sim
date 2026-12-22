@@ -1095,6 +1095,19 @@ void mseccfgh_csr_t::verify_permissions(insn_t insn, bool write) const {
 }
 
 
+scontext_csr_t::scontext_csr_t(processor_t* const proc, const reg_t addr):
+  const_csr_t(proc, addr, 0) {
+}
+
+void scontext_csr_t::verify_permissions(insn_t insn, bool write) const {
+  // csr_t::verify_permissions() refuses S-level CSRs without S-mode
+  if (proc->extension_enabled('S'))
+    const_csr_t::verify_permissions(insn, write);
+  else if (state->prv < PRV_S)
+    throw trap_illegal_instruction(insn.bits());
+}
+
+
 counter_proxy_csr_t::counter_proxy_csr_t(processor_t* const proc, const reg_t addr, csr_t_p delegate):
   proxy_csr_t(proc, addr, delegate) {
 }

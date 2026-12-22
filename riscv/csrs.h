@@ -600,6 +600,14 @@ class mseccfgh_csr_t: public const_csr_t {
 };
 
 
+// Ibex implements scontext as read-only zero, although it has no S-mode
+class scontext_csr_t: public const_csr_t {
+ public:
+  scontext_csr_t(processor_t* const proc, const reg_t addr);
+  virtual void verify_permissions(insn_t insn, bool write) const override;
+};
+
+
 // For a CSR that is an unprivileged accessor of a privileged counter
 class counter_proxy_csr_t: public proxy_csr_t {
  public:
