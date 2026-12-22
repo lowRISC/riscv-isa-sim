@@ -241,7 +241,7 @@ void state_t::reset(processor_t* const proc, reg_t max_isa)
       }
     }
   }
-  csrmap[CSR_MCOUNTINHIBIT] = std::make_shared<const_csr_t>(proc, CSR_MCOUNTINHIBIT, 0);
+  csrmap[CSR_MCOUNTINHIBIT] = mcountinhibit = std::make_shared<mcountinhibit_csr_t>(proc, CSR_MCOUNTINHIBIT);
   csrmap[CSR_MIE] = mie = std::make_shared<mie_csr_t>(proc, CSR_MIE);
   csrmap[CSR_MIP] = mip = std::make_shared<mip_csr_t>(proc, CSR_MIP);
   auto sip_sie_accr = std::make_shared<generic_int_accessor_t>(
@@ -363,11 +363,12 @@ void state_t::reset(processor_t* const proc, reg_t max_isa)
   csrmap[CSR_TDATA3] = std::make_shared<const_csr_t>(proc, CSR_TDATA3, 0);
   csrmap[CSR_MCONTEXT] = std::make_shared<const_csr_t>(proc, CSR_MCONTEXT, 0);
   csrmap[CSR_MSCONTEXT] = std::make_shared<const_csr_t>(proc, CSR_MSCONTEXT, 0);
-  csrmap[CSR_SCONTEXT] = std::make_shared<const_csr_t>(proc, CSR_SCONTEXT, 0);
+  csrmap[CSR_SCONTEXT] = std::make_shared<scontext_csr_t>(proc, CSR_SCONTEXT);
   debug_mode = false;
   single_step = STEP_NONE;
 
   csrmap[CSR_MSECCFG] = mseccfg = std::make_shared<mseccfg_csr_t>(proc, CSR_MSECCFG);
+  if (xlen == 32) csrmap[CSR_MSECCFGH] = std::make_shared<mseccfgh_csr_t>(proc, CSR_MSECCFGH);
 
   for (int i = 0; i < max_pmp; ++i) {
     csrmap[CSR_PMPADDR0 + i] = pmpaddr[i] = std::make_shared<pmpaddr_csr_t>(proc, CSR_PMPADDR0 + i);
@@ -394,6 +395,7 @@ void state_t::reset(processor_t* const proc, reg_t max_isa)
                              (proc->extension_enabled(EXT_SVPBMT) ? MENVCFG_PBMTE : 0);
   const reg_t menvcfg_init = (proc->extension_enabled(EXT_SVPBMT) ? MENVCFG_PBMTE : 0);
   csrmap[CSR_MENVCFG] = menvcfg = std::make_shared<masked_csr_t>(proc, CSR_MENVCFG, menvcfg_mask, menvcfg_init);
+  if (xlen == 32) csrmap[CSR_MENVCFGH] = std::make_shared<rv32_high_csr_t>(proc, CSR_MENVCFGH, menvcfg);
   const reg_t senvcfg_mask = (proc->extension_enabled(EXT_ZICBOM) ? SENVCFG_CBCFE | SENVCFG_CBIE : 0) |
                              (proc->extension_enabled(EXT_ZICBOZ) ? SENVCFG_CBZE : 0);
   csrmap[CSR_SENVCFG] = senvcfg = std::make_shared<masked_csr_t>(proc, CSR_SENVCFG, senvcfg_mask, 0);

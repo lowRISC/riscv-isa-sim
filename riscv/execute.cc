@@ -252,6 +252,9 @@ void processor_t::step(size_t n)
     size_t instret = 0;
     reg_t pc = state.pc;
     mmu_t* _mmu = mmu;
+    // A CSR write ends this iteration, so an instruction that writes
+    // mcountinhibit is counted by the value it had before
+    const reg_t mcountinhibit = state.mcountinhibit->read();
 
     #define advance_pc() \
      if (unlikely(invalid_pc(pc))) { \
@@ -368,9 +371,10 @@ void processor_t::step(size_t n)
       n = ++instret;
     }
 
-    state.minstret->bump(instret);
+    state.minstret->bump((mcountinhibit & MCOUNTINHIBIT_IR) ? 0 : instret);
 
-    // Model a hart whose CPI is 1.
+    // Model a hart whose CPI is 1. mcountinhibit.CY is not modelled: Ibex's
+    // co-simulation sets mcycle from the core before every step.
     state.mcycle->bump(instret);
 
     n -= instret;

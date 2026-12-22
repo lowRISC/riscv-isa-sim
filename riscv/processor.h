@@ -149,6 +149,7 @@ struct state_t
   csr_t_p medeleg;
   csr_t_p mideleg;
   csr_t_p mcounteren;
+  csr_t_p mcountinhibit;
   mnstatus_csr_t_p mnstatus;
   csr_t_p mnepc;
   csr_t_p mncause;

@@ -53,6 +53,9 @@ class csr_t {
  private:
   const unsigned csr_priv;
   const bool csr_read_only;
+
+  // For access to written_value() and unlogged_write():
+  friend class rv32_high_csr_t;
 };
 
 typedef std::shared_ptr<csr_t> csr_t_p;
@@ -529,10 +532,21 @@ class wide_counter_csr_t: public csr_t {
   virtual bool unlogged_write(const reg_t val) noexcept override;
   virtual reg_t written_value() const noexcept override;
  private:
+  // Does processor_t::step() bump this counter after the current instruction?
+  bool bumped_by_step() const noexcept;
   reg_t val;
 };
 
 typedef std::shared_ptr<wide_counter_csr_t> wide_counter_csr_t_p;
+
+
+// mcountinhibit: CY, IR and the bits of the implemented mhpmcounters
+class mcountinhibit_csr_t: public basic_csr_t {
+ public:
+  mcountinhibit_csr_t(processor_t* const proc, const reg_t addr);
+ protected:
+  virtual bool unlogged_write(const reg_t val) noexcept override;
+};
 
 
 // A simple proxy to read/write the upper half of minstret/mcycle
@@ -561,6 +575,21 @@ class proxy_csr_t: public csr_t {
 };
 
 
+// For RV32 CSRs that are split into two, e.g. menvcfg/menvcfgh: the upper
+// half of a CSR whose 64-bit value is held by another csr_t
+class rv32_high_csr_t: public csr_t {
+ public:
+  rv32_high_csr_t(processor_t* const proc, const reg_t addr, csr_t_p orig);
+  virtual reg_t read() const noexcept override;
+  virtual void verify_permissions(insn_t insn, bool write) const override;
+ protected:
+  virtual bool unlogged_write(const reg_t val) noexcept override;
+  virtual reg_t written_value() const noexcept override;
+ private:
+  csr_t_p orig;
+};
+
+
 // For a CSR with a fixed, unchanging value
 class const_csr_t: public csr_t {
  public:
@@ -570,6 +599,23 @@ class const_csr_t: public csr_t {
   bool unlogged_write(const reg_t val) noexcept override;
  private:
   const reg_t val;
+};
+
+
+// mseccfgh: mseccfg has no field in bits 63:32. Like the PMP CSRs, it
+// only exists when PMP regions are configured.
+class mseccfgh_csr_t: public const_csr_t {
+ public:
+  mseccfgh_csr_t(processor_t* const proc, const reg_t addr);
+  virtual void verify_permissions(insn_t insn, bool write) const override;
+};
+
+
+// Ibex implements scontext as read-only zero, although it has no S-mode
+class scontext_csr_t: public const_csr_t {
+ public:
+  scontext_csr_t(processor_t* const proc, const reg_t addr);
+  virtual void verify_permissions(insn_t insn, bool write) const override;
 };
 
 

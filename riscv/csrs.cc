@@ -512,6 +512,7 @@ mstatus_csr_t::mstatus_csr_t(processor_t* const proc, const reg_t addr):
 #ifdef RISCV_ENABLE_DUAL_ENDIAN
       | (proc->get_mmu()->is_target_big_endian() ? MSTATUS_UBE | MSTATUS_SBE | MSTATUS_MBE : 0)
 #endif
+      | MSTATUS_MPIE  // Ibex resets mstatus.MPIE to 1
       | 0  // initial value for mstatus
   ) {
 }
@@ -987,6 +988,13 @@ void wide_counter_csr_t::bump(const reg_t howmuch) noexcept {
   val += howmuch;  // to keep log reasonable size, don't log every bump
 }
 
+bool wide_counter_csr_t::bumped_by_step() const noexcept {
+  // processor_t::step() bumps minstret only while mcountinhibit.IR is clear
+  if (this->address == CSR_MINSTRET)
+    return !(state->mcountinhibit->read() & MCOUNTINHIBIT_IR);
+  return this->address == CSR_MCYCLE;
+}
+
 bool wide_counter_csr_t::unlogged_write(const reg_t val) noexcept {
   if (proc->get_xlen() == 32)
     this->val = (this->val >> 32 << 32) | (val & 0xffffffffU);
@@ -994,16 +1002,17 @@ bool wide_counter_csr_t::unlogged_write(const reg_t val) noexcept {
     this->val = val;
   // The ISA mandates that if an instruction writes instret, the write
   // takes precedence over the increment to instret.  However, Spike
-  // unconditionally increments instret after executing an instruction.
+  // increments instret after executing an instruction (unless
+  // mcountinhibit.IR is set).
   // Correct for this artifact by decrementing instret here.
-  if (this->address == CSR_MCYCLE || this->address == CSR_MINSTRET)
+  if (bumped_by_step())
     this->val--;
   return true;
 }
 
 reg_t wide_counter_csr_t::written_value() const noexcept {
   // Re-adjust for upcoming bump()
-  if (this->address == CSR_MCYCLE || this->address == CSR_MINSTRET)
+  if (bumped_by_step())
     return this->val + 1;
   else
     return this->val;
@@ -1011,10 +1020,23 @@ reg_t wide_counter_csr_t::written_value() const noexcept {
 
 void wide_counter_csr_t::write_upper_half(const reg_t val) noexcept {
   this->val = (val << 32) | (this->val << 32 >> 32);
-  if (this->address == CSR_MCYCLE || this->address == CSR_MINSTRET)
+  if (bumped_by_step())
     this->val--; // See comment above.
   // Log upper half only.
   log_special_write(address + (CSR_MINSTRETH - CSR_MINSTRET), written_value() >> 32);
+}
+
+
+// implement class mcountinhibit_csr_t
+mcountinhibit_csr_t::mcountinhibit_csr_t(processor_t* const proc, const reg_t addr):
+  basic_csr_t(proc, addr, 0) {
+}
+
+bool mcountinhibit_csr_t::unlogged_write(const reg_t val) noexcept {
+  // num_mhpm_counters can change after reset(), so the mask is computed here
+  const reg_t n_hpm = std::min<reg_t>(proc->num_mhpm_counters, 29);
+  const reg_t mask = MCOUNTINHIBIT_CY | MCOUNTINHIBIT_IR | (((reg_t(1) << n_hpm) - 1) << 3);
+  return basic_csr_t::unlogged_write(val & mask);
 }
 
 
@@ -1048,6 +1070,28 @@ bool proxy_csr_t::unlogged_write(const reg_t val) noexcept {
 }
 
 
+rv32_high_csr_t::rv32_high_csr_t(processor_t* const proc, const reg_t addr, csr_t_p orig):
+  csr_t(proc, addr),
+  orig(orig) {
+}
+
+reg_t rv32_high_csr_t::read() const noexcept {
+  return (orig->read() >> 32) & 0xffffffffU;
+}
+
+void rv32_high_csr_t::verify_permissions(insn_t insn, bool write) const {
+  orig->verify_permissions(insn, write);
+}
+
+bool rv32_high_csr_t::unlogged_write(const reg_t val) noexcept {
+  return orig->unlogged_write((orig->written_value() << 32 >> 32) | ((val & 0xffffffffU) << 32));
+}
+
+reg_t rv32_high_csr_t::written_value() const noexcept {
+  return (orig->written_value() >> 32) & 0xffffffffU;
+}
+
+
 const_csr_t::const_csr_t(processor_t* const proc, const reg_t addr, reg_t val):
   csr_t(proc, addr),
   val(val) {
@@ -1059,6 +1103,30 @@ reg_t const_csr_t::read() const noexcept {
 
 bool const_csr_t::unlogged_write(const reg_t val) noexcept {
   return false;
+}
+
+
+mseccfgh_csr_t::mseccfgh_csr_t(processor_t* const proc, const reg_t addr):
+  const_csr_t(proc, addr, 0) {
+}
+
+void mseccfgh_csr_t::verify_permissions(insn_t insn, bool write) const {
+  const_csr_t::verify_permissions(insn, write);
+  if (proc->n_pmp == 0)
+    throw trap_illegal_instruction(insn.bits());
+}
+
+
+scontext_csr_t::scontext_csr_t(processor_t* const proc, const reg_t addr):
+  const_csr_t(proc, addr, 0) {
+}
+
+void scontext_csr_t::verify_permissions(insn_t insn, bool write) const {
+  // csr_t::verify_permissions() refuses S-level CSRs without S-mode
+  if (proc->extension_enabled('S'))
+    const_csr_t::verify_permissions(insn, write);
+  else if (state->prv < PRV_S)
+    throw trap_illegal_instruction(insn.bits());
 }
 
 
