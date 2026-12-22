@@ -530,6 +530,7 @@ void processor_t::reset()
 {
   xlen = isa->get_max_xlen();
   state.reset(this, isa->get_max_isa());
+  set_mhpm_counter_num(num_mhpm_counters);
   halt = halt_on_reset;
   halt_on_reset = false;
   VU.reset();
@@ -618,6 +619,26 @@ void processor_t::set_ibex_flags(bool si, bool ie)
 void processor_t::set_mhpm_counter_num(reg_t mhpm_counter_num)
 {
   num_mhpm_counters = mhpm_counter_num;
+  // Ibex hardwires the counters it does not implement, and their event selectors, to zero. The user
+  // aliases keep reading mcounter[i], so their mcounteren check stays, and nothing writes it.
+  // Set the number before execution: lowering it later keeps a written counter's alias value.
+  for (reg_t i = 0; i <= 28; ++i) {
+    const reg_t which_mevent = CSR_MHPMEVENT3 + i;
+    const reg_t which_mcounter = CSR_MHPMCOUNTER3 + i;
+    const reg_t which_mcounterh = CSR_MHPMCOUNTER3H + i;
+    const bool implemented = i < num_mhpm_counters;
+    state.csrmap[which_mevent] = std::make_shared<const_csr_t>(this, which_mevent, implemented ? 1 << i : 0);
+    if (implemented)
+      state.csrmap[which_mcounter] = state.mcounter[i];
+    else
+      state.csrmap[which_mcounter] = std::make_shared<const_csr_t>(this, which_mcounter, 0);
+    if (state.mcounterh[i]) {
+      if (implemented)
+        state.csrmap[which_mcounterh] = state.mcounterh[i];
+      else
+        state.csrmap[which_mcounterh] = std::make_shared<const_csr_t>(this, which_mcounterh, 0);
+    }
+  }
 }
 
 void processor_t::take_interrupt(reg_t pending_interrupts)

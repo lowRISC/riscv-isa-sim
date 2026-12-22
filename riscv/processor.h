@@ -438,7 +438,7 @@ private:
 public:
   entropy_source es; // Crypto ISE Entropy source.
 
-  reg_t num_mhpm_counters;
+  reg_t num_mhpm_counters = 29;
   reg_t n_pmp;
   reg_t lg_pmp_granularity;
   reg_t pmp_tor_mask() { return -(reg_t(1) << (lg_pmp_granularity - PMP_SHIFT)); }
