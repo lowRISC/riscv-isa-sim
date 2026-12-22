@@ -532,10 +532,21 @@ class wide_counter_csr_t: public csr_t {
   virtual bool unlogged_write(const reg_t val) noexcept override;
   virtual reg_t written_value() const noexcept override;
  private:
+  // Does processor_t::step() bump this counter after the current instruction?
+  bool bumped_by_step() const noexcept;
   reg_t val;
 };
 
 typedef std::shared_ptr<wide_counter_csr_t> wide_counter_csr_t_p;
+
+
+// mcountinhibit: CY, IR and the bits of the implemented mhpmcounters
+class mcountinhibit_csr_t: public basic_csr_t {
+ public:
+  mcountinhibit_csr_t(processor_t* const proc, const reg_t addr);
+ protected:
+  virtual bool unlogged_write(const reg_t val) noexcept override;
+};
 
 
 // A simple proxy to read/write the upper half of minstret/mcycle

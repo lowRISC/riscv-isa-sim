@@ -241,7 +241,7 @@ void state_t::reset(processor_t* const proc, reg_t max_isa)
       }
     }
   }
-  csrmap[CSR_MCOUNTINHIBIT] = std::make_shared<const_csr_t>(proc, CSR_MCOUNTINHIBIT, 0);
+  csrmap[CSR_MCOUNTINHIBIT] = mcountinhibit = std::make_shared<mcountinhibit_csr_t>(proc, CSR_MCOUNTINHIBIT);
   csrmap[CSR_MIE] = mie = std::make_shared<mie_csr_t>(proc, CSR_MIE);
   csrmap[CSR_MIP] = mip = std::make_shared<mip_csr_t>(proc, CSR_MIP);
   auto sip_sie_accr = std::make_shared<generic_int_accessor_t>(
