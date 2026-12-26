@@ -208,24 +208,24 @@ static void set_cfg() {
     reg_t wval = 0, rval;
     reg_t prev_val = 0;
 #if 1
-    asm volatile ("csrr %0, pmpaddr14 \n"
+    asm volatile ("csrr %0, pmpaddr9 \n"
             : "=r"(rval));
     // give a valid value for both NAPOT and TOR
-    if (14 == 0) {
+    if (9 == 0) {
         wval = ((rval + 1) << 1) - 1;   // NAPOT mask
     } else {
         wval = (rval << 1) + 65536;   
     }
     prev_val = rval;
-    asm volatile ("csrw pmpaddr14, %1 \n"
-                "\tcsrr %0, pmpaddr14 \n"
+    asm volatile ("csrw pmpaddr9, %1 \n"
+                "\tcsrr %0, pmpaddr9 \n"
             : "=r"(rval)
             : "r"(wval)
               : "memory");
     if (wval != rval) {
         actual_pmpaddr_fail = 1;
     }
-    asm volatile ("csrw pmpaddr14, %0 \n"
+    asm volatile ("csrw pmpaddr9, %0 \n"
             :: "r"(prev_val));
     // Update cfg0 to avoid changing idx other than 0
     asm volatile ("csrr %0, pmpcfg2 \n"
