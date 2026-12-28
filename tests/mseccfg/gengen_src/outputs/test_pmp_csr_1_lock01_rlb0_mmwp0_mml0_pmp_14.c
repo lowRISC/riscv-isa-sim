@@ -138,7 +138,7 @@ static void set_cfg() {
     asm volatile ("csrw pmpaddr1, %0 \n" :: "r"(TEST_MEM_START >> 2) : "memory");
     
 #if M_MODE_RWX
-    asm volatile ("csrw pmpaddr0, %0 \n" :: "r"((0x80000000 >> 2) | 0xfffff) : "memory");
+    asm volatile ("csrw pmpaddr0, %0 \n" :: "r"((0x80000000 >> 2) | 0x3ffff) : "memory");
     reg_t cfg0 = (PMP_R | PMP_W | PMP_X | PMP_NAPOT);
     reg_t cfg1 = (PMP_R | PMP_W | PMP_NAPOT) << 24;
 #else
@@ -208,24 +208,24 @@ static void set_cfg() {
     reg_t wval = 0, rval;
     reg_t prev_val = 0;
 #if 1
-    asm volatile ("csrr %0, pmpaddr7 \n"
+    asm volatile ("csrr %0, pmpaddr11 \n"
             : "=r"(rval));
     // give a valid value for both NAPOT and TOR
-    if (7 == 0) {
+    if (11 == 0) {
         wval = ((rval + 1) << 1) - 1;   // NAPOT mask
     } else {
         wval = (rval << 1) + 65536;   
     }
     prev_val = rval;
-    asm volatile ("csrw pmpaddr7, %1 \n"
-                "\tcsrr %0, pmpaddr7 \n"
+    asm volatile ("csrw pmpaddr11, %1 \n"
+                "\tcsrr %0, pmpaddr11 \n"
             : "=r"(rval)
             : "r"(wval)
               : "memory");
     if (wval != rval) {
         actual_pmpaddr_fail = 1;
     }
-    asm volatile ("csrw pmpaddr7, %0 \n"
+    asm volatile ("csrw pmpaddr11, %0 \n"
             :: "r"(prev_val));
     // Update cfg0 to avoid changing idx other than 0
     asm volatile ("csrr %0, pmpcfg2 \n"

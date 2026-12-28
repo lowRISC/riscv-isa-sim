@@ -90,7 +90,7 @@ void __attribute__((noreturn)) tohost_exit(uintptr_t code)
                "2:;"
                "j 2b;"
               :
-              : "r"(SIGNATURE_ADDR), "r"((code << 8) | CORE_STATUS), "r"((TEST_PASS << 8) | TEST_RESULT)  /* Inputs */
+              : "r"(SIGNATURE_ADDR), "r"((code << 8) | CORE_STATUS), "r"(((code ? TEST_FAIL : TEST_PASS) << 8) | TEST_RESULT)  /* Inputs */
               : "memory");
 //  tohost = (code << 1) | 1;
   while (1);

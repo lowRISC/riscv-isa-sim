@@ -46,7 +46,7 @@ $(OBJECTS):
 	@$(RISCV_TOOL)/riscv$(XLEN)-unknown-elf-objdump -d a.out > a.ss
 	@$(RISCV_TOOL)/riscv$(XLEN)-unknown-elf-objdump --disassemble=target_foo a.out >> a.ss
 ifeq ($(PERF), 0)
-	$(SPIKE_PATH)/spike $(SIM_ISA) -m0x100000:0x200000 a.out
+	$(SPIKE_PATH)/spike $(SIM_ISA) -m0x80000000:0x400000 a.out
 #	$(SAIL_EMULATOR_PATH)/riscv_sim_RV64 --enable-pmp -V a.out > tmp.log 2>&1; grep SUCCESS tmp.log
 #	@! grep FAILURE tmp.log
 #	$(RISCV_TOOL)/spike $(SIM_ISA) -l a.out > $@_pc.log 2>&1
@@ -60,7 +60,7 @@ clean:
 	rm *.s *.o *.i *.ss *.out *.log *.bin
 
 log:
-	$(SPIKE_PATH)/spike $(SIM_ISA) -m0x100000:0x200000 -l a.out > 1.log 2>&1
+	$(SPIKE_PATH)/spike $(SIM_ISA) -m0x80000000:0x400000 -l a.out > 1.log 2>&1
 	$(SAIL_EMULATOR_PATH)/riscv_sim_RV64 --enable-pmp a.out > 2.log 2>&1
 
 env:

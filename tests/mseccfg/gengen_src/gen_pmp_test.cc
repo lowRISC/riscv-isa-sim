@@ -218,8 +218,8 @@ main()
                     pmpcfg_fail = 1;
                 }
             }
-        } else {    // for invalid cfgs, start from 7
-            gen_class_2.set_addr_idx(7 + cur_files_count % (max_pmp - 7));
+        } else {    // for invalid cfgs, start from 8 (7 covers the Ibex signature address)
+            gen_class_2.set_addr_idx(8 + cur_files_count % (max_pmp - 8));
             gen_class_2.set_addr_offset(0x10000);
             gen_class_2.set_cfg_idx((1 + cur_files_count % (max_pmp_cfg - 1)) * 2);   // for 2, 4, ..., 14
             gen_class_2.set_cfg_sub_idx((cur_files_count >> val) % 4);
